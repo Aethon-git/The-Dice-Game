@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Dice Game</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111;
+    --surface-up: #181818;
+    --surface-hover: #1e1e1e;
+    --text: #eee;
+    --text-dim: #666;
+    --accent: #fff;
+    --border: #222;
+    --radius: 10px;
+  }
+
+  body {
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 3rem 1.5rem;
+  }
+
+  /* --- Layout --- */
+  .header {
+    text-align: center;
+    margin-bottom: 3rem;
+  }
+  .header h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(1.8rem, 5vw, 2.8rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .header p {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    margin-top: 0.5rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2.5rem;
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+  @media (max-width: 720px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  /* --- Dice Column --- */
+  .dice-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5rem;
+  }
+
+  .die {
+    width: 150px;
+    height: 150px;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    position: relative;
+    transition: border-color 0.4s, box-shadow 0.4s;
+  }
+  .die:hover { border-color: #333; }
+  .die:active { transform: scale(0.97); }
+
+  .die-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 3.8rem;
+    font-weight: 700;
+    color: var(--text-dim);
+    transition: color 0.4s;
+    position: relative;
+    z-index: 1;
+  }
+
+  .die.rolling { animation: tumble 0.5s ease-in-out; }
+  @keyframes tumble {
+    0%, 100% { transform: rotate(0deg) scale(1); }
+    20% { transform: rotate(-14deg) scale(1.06); }
+    40% { transform: rotate(12deg) scale(0.94); }
+    60% { transform: rotate(-6deg) scale(1.02); }
+    80% { transform: rotate(3deg) scale(0.98); }
+  }
+
+  .roll-btn {
+    font-family: 'Space Mono', monospace;
+    padding: 0.65rem 2rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .roll-btn:hover { background: var(--surface-up); border-color: #444; }
+  .roll-btn:active { transform: scale(0.96); }
+
+  /* Result */
+  .result {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.4rem;
+    text-align: center;
+    transition: border-color 0.4s;
+  }
+  .result-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-bottom: 0.6rem;
+    transition: color 0.4s;
+    color: var(--text-dim);
+  }
+  .result-desc {
+    font-size: 0.85rem;
+    line-height: 1.7;
+    color: var(--text-dim);
+    transition: color 0.4s;
+  }
+  .result-bar-track {
+    width: 100%;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 1rem;
+    overflow: hidden;
+  }
+  .result-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.5s ease, background 0.5s ease;
+  }
+
+  /* History */
+  .history-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    justify-content: center;
+    width: 100%;
+  }
+  .pip {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    font-weight: 700;
+    animation: popIn 0.25s ease;
+  }
+  @keyframes popIn { from { opacity: 0; transform: scale(0.3); } to { opacity: 1; transform: scale(1); } }
+
+  /* --- Notebook Column --- */
+  .notebook-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  /* Session Tabs */
+  .tabs-bar {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .tabs-bar::-webkit-scrollbar { display: none; }
+
+  .tab {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 500;
+    padding: 0.6rem 1rem;
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+    position: relative;
+  }
+  .tab:hover { color: var(--text); background: var(--surface-up); }
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+  .tab .tab-close {
+    display: inline-block;
+    margin-left: 0.5rem;
+    opacity: 0;
+    font-size: 0.9rem;
+    line-height: 1;
+    vertical-align: middle;
+    transition: opacity 0.15s;
+  }
+  .tab:hover .tab-close { opacity: 0.5; }
+  .tab .tab-close:hover { opacity: 1; }
+
+  .tab-add {
+    font-size: 1.1rem;
+    padding: 0.5rem 0.8rem;
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: color 0.15s;
+    flex-shrink: 0;
+  }
+  .tab-add:hover { color: var(--accent); }
+
+  /* Notebook Title */
+  .notebook-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 500;
+    padding: 0.8rem 1rem;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    outline: none;
+    width: 100%;
+  }
+  .notebook-title::placeholder { color: var(--text-dim); }
+
+  /* Textarea */
+  .notebook-area {
+    width: 100%;
+    min-height: 380px;
+    flex: 1;
+    resize: vertical;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 var(--radius) var(--radius);
+    padding: 1.2rem;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.9rem;
+    line-height: 1.8;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .notebook-area:focus { border-color: #333; }
+  .notebook-area::placeholder { color: #333; }
+
+  /* Footer bar */
+  .notebook-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.2rem;
+  }
+  .char-count {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+  }
+  .save-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .save-dot.show { opacity: 1; background: #4a4; }
+
+  /* Notebook wrapper for the bordered box */
+  .notebook-box {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+  }
+  .notebook-box .notebook-area { border: none; }
+  .notebook-box .notebook-title { border-bottom-color: var(--border); }
+  .notebook-box .tabs-bar { border-bottom-color: var(--border); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>The Dice Game</h1>
+  <p>Roll fate &middot; Write the story</p>
+</div>
+
+<div class="layout">
+
+  <!-- Dice -->
+  <div class="dice-col">
+    <div class="die" id="die" onclick="roll()">
+      <span class="die-value" id="dieValue">--</span>
+    </div>
+    <button class="roll-btn" onclick="roll()">Roll</button>
+
+    <div class="result" id="resultCard">
+      <div class="result-label" id="resultLabel">Awaiting fate</div>
+      <div class="result-desc" id="resultDesc">Click the die or press Space.</div>
+      <div class="result-bar-track"><div class="result-bar-fill" id="resultBar"></div></div>
+    </div>
+
+    <div class="history-row" id="history"></div>
+  </div>
+
+  <!-- Notebook -->
+  <div class="notebook-col">
+    <div class="notebook-box">
+      <div class="tabs-bar" id="tabsBar">
+        <!-- tabs injected here -->
+        <button class="tab-add" id="addTab" title="New notebook">+</button>
+      </div>
+      <input class="notebook-title" id="notebookTitle" placeholder="Untitled session..." maxlength="60">
+      <textarea class="notebook-area" id="notebook" placeholder="Write anything..." spellcheck="true"></textarea>
+    </div>
+    <div class="notebook-footer">
+      <span class="char-count" id="charCount">0</span>
+      <div class="save-dot" id="saveDot"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ---- Roll Data ----
+const ROLL_DATA = {
+  1:  { label: "Absolute Catastrophe",  color: "#e03131", desc: "The ground gives way beneath everything. Whatever could go wrong does so in the most spectacular, gut-wrenching fashion imaginable. This is the kind of moment that leaves scars and stories told in hushed tones." },
+  2:  { label: "Devastating Failure",   color: "#d63030", desc: "A cruel and punishing turn. The situation crumbles in a way that feels almost personal, as though fate itself took offense. Recovery is possible, but the sting will linger for a long time." },
+  3:  { label: "Terrible Misfortune",   color: "#c83030", desc: "Things go badly wrong in an unmistakable way. The fallout is significant and messy. There is a heaviness to this moment, a sense that the universe was not on your side at all." },
+  4:  { label: "Harsh Setback",         color: "#be3a2a", desc: "A painful stumble that costs more than expected. The path forward just got considerably harder. Something important has slipped through your fingers and retrieving it won't be easy." },
+  5:  { label: "Bitter Disappointment", color: "#b84a24", desc: "The outcome lands like a cold splash of water. Not the worst imaginable, but undeniably bad. Hopes are dashed and the taste of failure is sharp on the tongue." },
+  6:  { label: "Unfavorable Turn",      color: "#b05a20", desc: "The scales tip against you in a noticeable way. Things don't break in your favor and the consequences, while manageable, are an unwelcome burden that complicates what comes next." },
+  7:  { label: "Discouraging Result",   color: "#a86a1c", desc: "A deflating moment where effort doesn't translate to reward. The wind shifts against you just enough to throw plans off course. Not ruinous, but enough to dampen spirits." },
+  8:  { label: "Below Expectations",    color: "#a07a1a", desc: "Things fall slightly short in a way that nags at you. Close enough to adequate that it stings more than a clean miss would. The cracks are small but present, and they matter." },
+  9:  { label: "Slightly Off",          color: "#988a18", desc: "Almost passable, but a subtle wrongness tinges the outcome. Like a note played just slightly flat \u2014 most wouldn't notice, but you feel it. The margin between this and okay is razor-thin." },
+  10: { label: "Unremarkable",          color: "#888820", desc: "Neither a gift nor a punishment. The universe shrugs. Things proceed in the most neutral way possible, yielding nothing to celebrate and nothing to mourn. Perfectly, aggressively average." },
+  11: { label: "Faintly Promising",     color: "#6e9030", desc: "A whisper of something positive. Like the first warm breeze after a long winter \u2014 barely there, but enough to notice. The smallest of edges tilts in your favor." },
+  12: { label: "Decent Showing",        color: "#5a9638", desc: "Solidly acceptable with a mild upward lean. Things go well enough that you can nod with quiet satisfaction. Not memorable, but the gears are turning smoothly in the right direction." },
+  13: { label: "Favorable Outcome",     color: "#489c40", desc: "A clear step in the right direction. Something clicks into place with a satisfying certainty. There's a growing sense that the current is carrying you where you want to go." },
+  14: { label: "Solid Success",         color: "#38a048", desc: "Genuinely good. Effort meets reward in a gratifying way. The pieces align well and the results speak for themselves \u2014 this is the kind of outcome that builds confidence." },
+  15: { label: "Impressive Result",     color: "#30a458", desc: "Noticeably above average in a way that turns heads. There's a crispness and sureness to how things land. You've caught a strong wind and it's carrying you forward with real momentum." },
+  16: { label: "Excellent Fortune",     color: "#28a870", desc: "Things fall into place with an almost musical quality. The outcome exceeds what you prepared for in the best way. There's an undeniable glow to this moment, warm and reassuring." },
+  17: { label: "Remarkable Triumph",    color: "#22aa88", desc: "A genuinely thrilling turn of events. The kind of success that makes you want to look over your shoulder to confirm it's real. Doors open, paths clear, and the air feels electric." },
+  18: { label: "Outstanding Achievement", color: "#1caaa0", desc: "Extraordinary by any measure. The world seems to bend in your favor with a generosity that borders on surreal. This is the stuff of legends being written in real time." },
+  19: { label: "Spectacular Windfall",  color: "#18aab8", desc: "Breathtakingly good. Fortune doesn't just smile \u2014 it embraces you. Everything aligns with a precision that feels almost orchestrated by some benevolent cosmic hand." },
+  20: { label: "Perfect Transcendence", color: "#14aad0", desc: "The absolute pinnacle. Reality itself seems to pause and acknowledge the perfection of this moment. Whatever happens carries a golden, untouchable quality \u2014 the kind of outcome people spend lifetimes chasing and rarely find." }
+};
+
+// ---- Dice ----
+let rolling = false;
+
+function roll() {
+  if (rolling) return;
+  rolling = true;
+  const die = document.getElementById('die');
+  const dv = document.getElementById('dieValue');
+  die.classList.add('rolling');
+
+  let ticks = 0;
+  const iv = setInterval(() => {
+    dv.textContent = Math.floor(Math.random() * 20) + 1;
+    if (++ticks >= 14) {
+      clearInterval(iv);
+      const n = Math.floor(Math.random() * 20) + 1;
+      dv.textContent = n;
+      die.classList.remove('rolling');
+      showResult(n);
+      rolling = false;
+    }
+  }, 55);
+}
+
+function showResult(n) {
+  const d = ROLL_DATA[n];
+  const die = document.getElementById('die');
+  die.style.borderColor = d.color;
+  die.style.boxShadow = `0 0 40px ${d.color}30, 0 0 80px ${d.color}10`;
+  document.getElementById('dieValue').style.color = d.color;
+
+  document.getElementById('resultCard').style.borderColor = d.color + '44';
+  document.getElementById('resultLabel').textContent = d.label;
+  document.getElementById('resultLabel').style.color = d.color;
+  document.getElementById('resultDesc').textContent = d.desc;
+
+  const bar = document.getElementById('resultBar');
+  bar.style.width = (n / 20 * 100) + '%';
+  bar.style.background = d.color;
+
+  // pip
+  const h = document.getElementById('history');
+  const pip = document.createElement('div');
+  pip.className = 'pip';
+  pip.textContent = n;
+  pip.style.background = d.color + '22';
+  pip.style.color = d.color;
+  h.prepend(pip);
+  if (h.children.length > 30) h.removeChild(h.lastChild);
+}
+
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); roll(); }
+});
+
+// ---- Notebooks (localStorage) ----
+const STORAGE_KEY = 'dicegame_notebooks';
+const notebook = document.getElementById('notebook');
+const titleInput = document.getElementById('notebookTitle');
+const tabsBar = document.getElementById('tabsBar');
+const addBtn = document.getElementById('addTab');
+const charCount = document.getElementById('charCount');
+const saveDot = document.getElementById('saveDot');
+let saveTimeout;
+let notebooks = [];   // [{id, title, text}]
+let activeId = null;
+
+function loadNotebooks() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) notebooks = JSON.parse(raw);
+  } catch {}
+  if (!notebooks.length) {
+    notebooks.push(makeNotebook());
+  }
+  activeId = notebooks[0].id;
+}
+
+function makeNotebook() {
+  return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: '', text: '' };
+}
+
+function persist() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(notebooks));
+  flashSave();
+}
+
+function flashSave() {
+  saveDot.classList.add('show');
+  clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(() => saveDot.classList.remove('show'), 1200);
+}
+
+function switchTo(id) {
+  // save current first
+  saveActive();
+  activeId = id;
+  const nb = notebooks.find(n => n.id === id);
+  if (!nb) return;
+  notebook.value = nb.text;
+  titleInput.value = nb.title;
+  updateCharCount();
+  renderTabs();
+}
+
+function saveActive() {
+  const nb = notebooks.find(n => n.id === activeId);
+  if (!nb) return;
+  nb.title = titleInput.value;
+  nb.text = notebook.value;
+  persist();
+}
+
+function renderTabs() {
+  // remove old tabs (keep addBtn)
+  tabsBar.querySelectorAll('.tab').forEach(t => t.remove());
+
+  notebooks.forEach(nb => {
+    const btn = document.createElement('button');
+    btn.className = 'tab' + (nb.id === activeId ? ' active' : '');
+    const label = nb.title || 'Untitled';
+    btn.innerHTML = truncate(label, 18);
+
+    if (notebooks.length > 1) {
+      const close = document.createElement('span');
+      close.className = 'tab-close';
+      close.textContent = '\u00d7';
+      close.onclick = (e) => { e.stopPropagation(); deleteNotebook(nb.id); };
+      btn.appendChild(close);
+    }
+
+    btn.onclick = () => switchTo(nb.id);
+    tabsBar.insertBefore(btn, addBtn);
+  });
+}
+
+function truncate(s, len) {
+  return s.length > len ? s.slice(0, len) + '\u2026' : s;
+}
+
+function deleteNotebook(id) {
+  if (notebooks.length <= 1) return;
+  const idx = notebooks.findIndex(n => n.id === id);
+  notebooks.splice(idx, 1);
+  if (activeId === id) {
+    activeId = notebooks[Math.min(idx, notebooks.length - 1)].id;
+    const nb = notebooks.find(n => n.id === activeId);
+    notebook.value = nb.text;
+    titleInput.value = nb.title;
+    updateCharCount();
+  }
+  persist();
+  renderTabs();
+}
+
+addBtn.onclick = () => {
+  saveActive();
+  const nb = makeNotebook();
+  notebooks.push(nb);
+  persist();
+  switchTo(nb.id);
+};
+
+notebook.addEventListener('input', () => {
+  updateCharCount();
+  debouncedSave();
+});
+titleInput.addEventListener('input', () => {
+  debouncedSave();
+  // live update tab label
+  const tab = tabsBar.querySelector('.tab.active');
+  if (tab) {
+    const closeEl = tab.querySelector('.tab-close');
+    tab.textContent = truncate(titleInput.value || 'Untitled', 18);
+    if (closeEl) tab.appendChild(closeEl);
+  }
+});
+
+let debounce;
+function debouncedSave() {
+  clearTimeout(debounce);
+  debounce = setTimeout(saveActive, 600);
+}
+
+function updateCharCount() {
+  charCount.textContent = notebook.value.length.toLocaleString() + ' chars';
+}
+
+// Init
+loadNotebooks();
+switchTo(activeId);
+</script>
+
+</body>
+</html>
